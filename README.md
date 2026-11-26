@@ -15,6 +15,7 @@ La v1 (3 écrans OLED, ESP32 sur fils) reste dans le projet `g1_face_yeux`.
 | PCB : contour, placement des LED et des composants | fait (v0.4), DRC sans erreur |
 | PCB : schéma électrique et routage | **à faire** |
 | Cadre PLA (façade + dos), option B | modélisé, **pas encore imprimé** |
+| Dos de test allégé (essai sur la tête) | prêt à imprimer |
 | Fixation sur la tête | **à concevoir** : il manque l'épaisseur du bord de l'ouverture et la place derrière |
 | Jeu entre la tête et le dos | **à refaire** : appui plat + joint mousse, au moins 0,5 mm de jeu |
 | Simulateur (PCB, acrylique fumé, LED allumées) | fait : `simulateur/index.html` |
@@ -67,6 +68,24 @@ derrière l'acrylique fumé, dans la façade, avec l'objectif de la caméra au c
   signale un défaut de micrologiciel PD : le port 5B (J82) ne fournit parfois pas de 5 V, et NVIDIA
   renvoie vers le distributeur pour un micrologiciel corrigé. **Vérifier le port au multimètre avant
   de brancher la carte.** Un port USB-A 3.2 marche aussi : même câble, fil CC non branché.
+
+## Dos de test (à imprimer en premier)
+
+`cadre/option_B/dos_test_PLA_a_plat.stl` : le dos sans l'assise qui épouse la tête. Anneau plat de
+3 mm, 4 trous M2 lamés, platine et montants de la caméra conservés. Environ 10 cm³ (12,7 g en
+plein) au lieu de 17 cm³. Le STL est déjà posé à plat, face du PCB sur le plateau. La platine
+caméra est en porte-à-faux à 9,6 mm du plateau : il faut des supports dessous.
+
+À vérifier sur le robot :
+
+1. L'anneau entre dans l'ouverture de la visière sans forcer, et l'écart sur le pourtour.
+2. L'écart entre l'arrière plat de l'anneau et la tête, en haut, sur les côtés et en bas (cales
+   d'épaisseur ou papier plié). Ces écarts donnent l'épaisseur du joint mousse et le jeu à garder.
+3. La carte caméra se visse sur la platine (M2 dans des trous de 1,7 mm) et son objectif tombe au
+   centre de l'ouverture.
+4. Avec la façade imprimée : les 4 vis M2 x 6 tombent dans les bossages.
+
+`dos_test.sc` est le modèle SolidCraft, `dos_test_batch.json` les étapes de construction.
 
 ## Empilage (option B)
 
