@@ -12,7 +12,7 @@ La v1 (3 écrans OLED, ESP32 sur fils) reste dans le projet `g1_face_yeux`.
 | Élément | État |
 |---|---|
 | Forme du visage (mesurée sur l'URDF Unitree) | fait |
-| PCB : contour, placement des LED et des composants | fait (v0.3), DRC sans erreur |
+| PCB : contour, placement des LED et des composants | fait (v0.4), DRC sans erreur |
 | PCB : schéma électrique et routage | **à faire** |
 | Cadre PLA (façade + dos), option B | modélisé, **pas encore imprimé** |
 | Fixation sur la tête | **à concevoir** : il manque l'épaisseur du bord de l'ouverture et la place derrière |
@@ -44,10 +44,29 @@ derrière l'acrylique fumé, dans la façade, avec l'objectif de la caméra au c
 
 - **Face avant du PCB** : 1106 LED 0402 au pas de 2 mm, trou de 16,5 mm pour l'objectif.
 - **Dos du PCB** : ESP32-S3-WROOM-1U, 4 contrôleurs IS31FL3741 (I2C, 351 LED chacun), hub USB
-  FE1.1s, régulateur 3,3 V, deux JST GH 4 broches verticaux (USB vers la Thor, caméra).
+  FE1.1s, régulateur 3,3 V, un JST GH 5 broches vertical vers la Thor (J1) et un JST GH 4 broches
+  pour la caméra (J2).
 - **Un seul câble USB vers la Thor** : l'ESP32 et la caméra passent par le hub de la carte.
 - **Caméra du nez** : HBVCAM OV9732 USB, carte 38 x 38 mm, montée 8 mm derrière le PCB.
   L'objectif traverse le PCB et l'acrylique.
+
+## Alimentation par l'USB-C de la Thor
+
+- **Câble** : un cordon USB-C vers USB-C (USB 2) coupé en deux. Ses 5 fils (VBUS, D-, D+, CC, GND)
+  sont sertis dans un JST GH 5 broches, branché sur J1.
+- **R1 (5,1 kΩ entre CC et GND)** : c'est elle qui dit au port USB-C qu'un appareil est branché.
+  Sans elle, un port USB-C ne fournit pas le 5 V.
+- **Lecture de CC par l'ESP32** (à câbler au schéma) : environ 0,4 V pour un port à 500 ou 900 mA,
+  0,9 V à 1,5 A et 1,7 V à 3 A. Le firmware règle son budget LED en conséquence.
+- **Consommation estimée** : LED environ 255 mA au pire (expressions Surpris et Parle, à 1 mA en
+  moyenne par LED), caméra 120 à 200 mA, ESP32 60 à 100 mA, hub et contrôleurs environ 50 mA. Total
+  environ 500 à 600 mA. Le firmware doit plafonner le courant des LED : « toutes les LED » à fond
+  demanderait plusieurs ampères.
+- **Thor** : sur le kit de développement, les deux USB-C sont annoncés DFP (USB 3.2 Gen 1) et
+  entrée d'alimentation PD. NVIDIA ne donne pas le courant qu'ils fournissent. Le forum NVIDIA
+  signale un défaut de micrologiciel PD : le port 5B (J82) ne fournit parfois pas de 5 V, et NVIDIA
+  renvoie vers le distributeur pour un micrologiciel corrigé. **Vérifier le port au multimètre avant
+  de brancher la carte.** Un port USB-A 3.2 marche aussi : même câble, fil CC non branché.
 
 ## Empilage (option B)
 
