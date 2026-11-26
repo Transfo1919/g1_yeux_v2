@@ -17,7 +17,28 @@ La v1 (3 écrans OLED, ESP32 sur fils) reste dans le projet `g1_face_yeux`.
 | Cadre PLA (façade + dos), option B | modélisé, **pas encore imprimé** |
 | Fixation sur la tête | **à concevoir** : il manque l'épaisseur du bord de l'ouverture et la place derrière |
 | Jeu entre la tête et le dos | **à refaire** : appui plat + joint mousse, au moins 0,5 mm de jeu |
+| Simulateur (PCB, acrylique fumé, LED allumées) | fait : `simulateur/index.html` |
 | Firmware | **à faire** (reprendre les commandes série de la v1 : `e`, `v`, `r`, `info`) |
+
+## Simulateur
+
+Ouvrir `simulateur/index.html` dans un navigateur. Il affiche les 1106 LED à leur vraie place,
+derrière l'acrylique fumé, dans la façade, avec l'objectif de la caméra au centre.
+
+- Les expressions reprennent le modèle de la v1 (mêmes paramètres, mêmes noms) et se pilotent avec
+  les mêmes commandes série (`e content`, `v 80`, `r 40 -20`, `info`).
+- Réglages : luminosité, transmission de l'acrylique, lumière de la pièce, couleur des LED,
+  diffuseur, vernis du PCB, couleur du PLA. Vues « monté », « sans acrylique » et « PCB nu ».
+- Chaque LED prend une intensité de 0 à 1 selon la part de sa case couverte par le dessin. Le
+  IS31FL3741 a 256 niveaux par LED, le firmware pourra faire pareil.
+- Le courant affiché est un ordre de grandeur : 2 mA en moyenne par LED à fond, à confirmer avec
+  la LED choisie.
+- `simulateur/exporter_geo.py` régénère `geo.js` si le contour ou les LED changent.
+- Images fixes : `index.html?image=content` (options `vue=nu`, `couleur=blanc`, `diff=fort`,
+  `voix=0.7`...), ou `index.html?planche` pour toutes les expressions.
+
+![Simulation, monté avec acrylique](docs/images/sim_monte_content.png)
+![Simulation, PCB nu](docs/images/sim_pcb_nu_surpris.png)
 
 ## Principe
 

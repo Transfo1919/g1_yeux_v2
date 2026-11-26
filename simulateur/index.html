@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur visage LED</title>
+<style>
+  :root { --fond:#1d1e23; --carte:#282a31; --texte:#f2f1ee; --doux:#a9abb5; --accent:#f9633f; --bord:#454852; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fond); color:var(--texte); font:15px/1.45 Roboto, Arial, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:20px 16px 40px; display:grid; gap:28px; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+  #scene { position:relative; }
+  #vue { width:100%; display:block; border-radius:14px; }
+  #loupe { position:absolute; left:0; top:0; width:220px; height:220px; border-radius:50%; pointer-events:none; display:none;
+           border:2px solid rgba(255,255,255,.25); box-shadow:0 6px 24px rgba(0,0,0,.6); }
+  h1 { font-size:21px; margin:0 0 4px; }
+  h2 { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--doux); margin:22px 0 8px; font-weight:600; }
+  p { margin:0; color:var(--doux); }
+  .boutons { display:flex; flex-wrap:wrap; gap:8px; }
+  button, .fichier, select { background:var(--carte); color:var(--texte); border:1px solid var(--bord); border-radius:20px; padding:7px 14px; font:inherit; cursor:pointer; }
+  select { border-radius:8px; padding:5px 8px; width:100%; }
+  button.actif { background:var(--accent); border-color:var(--accent); color:#1d1e23; font-weight:600; }
+  .fichier input { display:none; }
+  .reglage { display:grid; grid-template-columns:150px 1fr 56px; align-items:center; gap:10px; padding:3px 0; }
+  .reglage output { text-align:right; color:var(--doux); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  label.case { display:flex; gap:10px; align-items:center; padding:3px 0; }
+  #mesures { margin-top:12px; font-variant-numeric:tabular-nums; }
+  #serie { display:flex; gap:8px; }
+  #serie input { flex:1; min-width:0; background:#121317; color:var(--texte); border:1px solid var(--bord); border-radius:8px; padding:7px 10px; font:14px ui-monospace, Consolas, monospace; }
+  #reponse { margin:8px 0 0; font:13px ui-monospace, Consolas, monospace; color:var(--doux); white-space:pre-wrap; min-height:1.4em; }
+  :focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  #planche { display:none; grid-template-columns:repeat(3,1fr); gap:14px; padding:16px; }
+  #planche figure { margin:0; text-align:center; color:var(--doux); font-size:14px; }
+  #planche canvas { width:100%; border-radius:10px; }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } .reglage { grid-template-columns:120px 1fr 50px; } }
+</style>
+</head>
+<body>
+<main id="page">
+  <section>
+    <div id="scene"><canvas id="vue"></canvas><canvas id="loupe"></canvas></div>
+    <p id="mesures" aria-live="polite"></p>
+  </section>
+  <section id="panneau">
+    <h1>Simulateur du visage LED v2</h1>
+    <p>Les 1106 LED à leur vraie place sur le PCB, derrière l'acrylique fumé, dans la façade de l'option B.</p>
+
+    <h2>Vue</h2>
+    <div class="boutons" id="vues">
+      <button data-v="monte">Monté, avec acrylique</button>
+      <button data-v="sans">Sans acrylique</button>
+      <button data-v="nu">PCB nu</button>
+    </div>
+
+    <h2>Expressions</h2>
+    <div class="boutons" id="expr"></div>
+
+    <h2>Démonstration</h2>
+    <div class="boutons">
+      <button id="demo">Jouer un accueil complet</button>
+      <label class="fichier">Parler avec un fichier audio<input type="file" id="audio" accept="audio/*"></label>
+      <button id="test">Toutes les LED</button>
+    </div>
+
+    <h2>Réglages</h2>
+    <div class="reglage"><label for="lum">Luminosité des LED</label><input type="range" id="lum" min="0" max="100" value="60"><output for="lum"></output></div>
+    <div class="reglage"><label for="T">Acrylique fumé (transmission)</label><input type="range" id="T" min="10" max="80" value="30"><output for="T"></output></div>
+    <div class="reglage"><label for="amb">Lumière de la pièce</label><input type="range" id="amb" min="0" max="100" value="45"><output for="amb"></output></div>
+    <div class="reglage"><label for="couleur">Couleur des LED</label>
+      <select id="couleur"><option value="blanc">Blanc froid</option><option value="cyan" selected>Cyan pâle (comme la v1)</option><option value="bleu">Bleu</option><option value="vert">Vert</option><option value="ambre">Ambre</option><option value="rouge">Rouge</option></select><span></span></div>
+    <div class="reglage"><label for="diff">Diffuseur sous l'acrylique</label>
+      <select id="diff"><option value="aucun" selected>Aucun</option><option value="leger">Film léger</option><option value="fort">Film fort</option></select><span></span></div>
+    <div class="reglage"><label for="pcb">Vernis du PCB</label>
+      <select id="pcb"><option value="noir" selected>Noir mat</option><option value="vert">Vert</option></select><span></span></div>
+    <div class="reglage"><label for="pla">PLA de la façade</label>
+      <select id="pla"><option value="noir" selected>Noir</option><option value="gris">Gris</option><option value="blanc">Blanc</option></select><span></span></div>
+    <label class="case"><input type="checkbox" id="suivre" checked> Le regard suit la souris</label>
+    <label class="case"><input type="checkbox" id="vie" checked> Vie au repos : clignements et petits regards</label>
+    <label class="case"><input type="checkbox" id="loupeOn"> Loupe sous la souris (x3)</label>
+
+    <h2>Commandes série (comme la v1)</h2>
+    <form id="serie"><input id="ligne" placeholder="e content   v 80   r 40 -20   info" autocomplete="off" aria-label="Commande série"><button>Envoyer</button></form>
+    <pre id="reponse"></pre>
+  </section>
+</main>
+<div id="planche"></div>
+
+<script src="geo.js"></script>
+<script>
+// Géométrie (geo.js, générée par exporter_geo.py) : mm dans le plan du bord de l'ouverture,
+// u vers la droite vu de face, v vers le haut (v = z - 424 dans le repère de la tête).
+//
+// Expressions : même modèle paramétrique que le simulateur et le firmware de la v1.
+// ouv: ouverture  inc: paupière inclinée  joue: paupière basse  px,py: regard  pup: pupille
+// courbe: + sourire, - tristesse  ep: épaisseur  bo: bouche ouverte  larg: demi-largeur  creux  asym
+const E = {
+  accueil:   {nom:"Accueillant", ouv:.95, inc:0,   joue:.38, px:0, py:0,   pup:1.05,courbe:20, ep:11,bo:0, larg:46,creux:0,asym:0},
+  content:   {nom:"Content",     ouv:.9,  inc:0,   joue:.75, px:0, py:0,   pup:1,   courbe:26, ep:13,bo:0, larg:46,creux:0,asym:0},
+  ecoute:    {nom:"Écoute",      ouv:1.1, inc:0,   joue:.1,  px:0, py:0,   pup:1.15,courbe:8,  ep:6, bo:0, larg:28,creux:0,asym:0},
+  reflechit: {nom:"Réfléchit",   ouv:.75, inc:0,   joue:0,   px:13,py:-8,  pup:.9,  courbe:0,  ep:7, bo:0, larg:26,creux:0,asym:.18},
+  parle:     {nom:"Parle",       ouv:.95, inc:0,   joue:.25, px:0, py:0,   pup:1,   courbe:12, ep:7, bo:0, larg:38,creux:0,asym:0},
+  desole:    {nom:"Désolé",      ouv:.85, inc:.3,  joue:0,   px:0, py:4,   pup:1.1, courbe:-14,ep:7, bo:0, larg:30,creux:0,asym:0},
+  surpris:   {nom:"Surpris",     ouv:1.25,inc:0,   joue:0,   px:0, py:0,   pup:.75, courbe:0,  ep:8, bo:34,larg:20,creux:1,asym:0},
+  perplexe:  {nom:"Pas compris", ouv:.8,  inc:.08, joue:0,   px:0, py:0,   pup:.95, courbe:-5, ep:6, bo:0, larg:26,creux:0,asym:.4},
+  veille:    {nom:"Veille",      ouv:.12, inc:0,   joue:0,   px:0, py:0,   pup:1,   courbe:6,  ep:4, bo:0, larg:18,creux:0,asym:0}
+};
+const CLES = Object.keys(E.accueil).filter(c => c !== "nom");
+// Placement des dessins de la v1 (128 x 64 px) sur la matrice : centre en mm et mm par pixel v1
+const OEIL = {cu:23, cv:13, k:.35}, BOUCHE = {cv:-19, k:.42};
+const MA_LED = 2;   // hypothèse : courant moyen par LED à fond, balayage compris (à confirmer avec la LED choisie)
+
+const COULEURS = {blanc:[235,242,255], cyan:[150,225,255], bleu:[60,125,255], vert:[70,255,140], ambre:[255,165,45], rouge:[255,50,40]};
+const PCB_C = {noir:[16,17,19], vert:[20,72,42]};
+const PLA_C = {noir:[30,31,35], gris:[100,103,110], blanc:[220,218,212]};
+const DIFF = {aucun:{r:1.1, halo:.22}, leger:{r:1.9, halo:.32}, fort:{r:2.9, halo:.42}};
+const VIEW = {u0:-54, u1:54, v0:-41, v1:41};
+
+const $ = i => document.getElementById(i);
+const borne = (v,a,b) => Math.max(a, Math.min(b, v));
+const rgb = (c,a=1) => `rgba(${c.map(Math.round).join(",")},${a})`;
+
+// ---------- Dessin des expressions (logique identique à la v1, en coordonnées pixel v1) ----------
+function oeilP(p, cote, clign) {
+  const ouv = borne((p.ouv + (cote>0 ? p.asym : -p.asym*.5)) * (1-clign), .1, 1.3);
+  const h = Math.max(3, 22*ouv), w = 39.6, cx = 64, cy = 33;
+  const ex = cx+borne(p.px,-18,18), ey = cy+borne(p.py-p.joue*9,-10,10), rw = (15-p.joue*2)*p.pup, rh = (13-p.joue*3)*p.pup;
+  return (x,y) => {
+    const dx = x-cx, dy = y-cy;
+    if (Math.pow(Math.abs(dx/w),4)+Math.pow(Math.abs(dy/h),4) > 1) return false;
+    if (p.inc && dy < -h + 2*h*Math.abs(p.inc)*(.5+.5*Math.sign(p.inc)*cote*dx/w)) return false;
+    if (p.joue && dy > h - 1.0*h*p.joue*(1-Math.pow(dx/w,2)*.75)) return false;
+    if (h < 7) return true;
+    if (Math.hypot(x-(ex-rw*.38), y-(ey-rh*.38)) < 3.6*p.pup) return true;
+    return Math.pow(Math.abs((x-ex)/rw),3)+Math.pow(Math.abs((y-ey)/rh),3) > 1;
+  };
+}
+function boucheP(p, voix) {
+  const bo = p.bo + voix*26, y0 = 32 - p.courbe*.45 - voix*4;
+  return (x,y) => {
+    const u = (x-64)/p.larg; if (Math.abs(u) >= 1) return false;
+    const a = 1-u*u, r = Math.sqrt(a), c = p.courbe*a;
+    const haut = y0 + Math.min(c, c*.45) - bo*.5*r - p.ep*.35*r;
+    const bas  = y0 + Math.max(c, c*.45) + bo*.5*r + p.ep*.45*r;
+    if (y < haut || y > bas) return false;
+    if (p.creux > .5) { const v = (x-64)/(p.larg-7); if (Math.abs(v) < 1) { const r2 = Math.sqrt(1-v*v); if (Math.abs(y-y0) < (bo*.5-3)*r2) return false; } }
+    return true;
+  };
+}
+// Intensité de chaque LED : part de sa case de 2 x 2 mm couverte par le dessin (16 points).
+// Le IS31FL3741 a 256 niveaux par LED, donc les bords peuvent être adoucis ainsi.
+const N = GEO.leds.length, OFF = [-.75,-.25,.25,.75];
+function intensites(p, voix, clign, out = new Float32Array(N)) {
+  const oG = oeilP(p,-1,clign), oD = oeilP(p,1,clign), b = boucheP(p,voix);
+  for (let i = 0; i < N; i++) {
+    const u = GEO.leds[i][0], v = GEO.leds[i][1]; let n = 0;
+    for (const a of OFF) for (const c of OFF) {
+      const uu = u+a, vv = v+c;
+      if (vv > -3) { const cote = uu < 0 ? -1 : 1; if ((cote<0?oG:oD)(64+(uu-cote*OEIL.cu)/OEIL.k, 33-(vv-OEIL.cv)/OEIL.k)) n++; }
+      else if (b(64+uu/BOUCHE.k, 32-(vv-BOUCHE.cv)/BOUCHE.k)) n++;
+    }
+    out[i] = n/16;
+  }
+  return out;
+}
+
+// ---------- Rendu ----------
+class Rendu {
+  constructor(canvas) {
+    this.c = canvas; this.x = canvas.getContext("2d");
+    this.fond = document.createElement("canvas"); this.lum = document.createElement("canvas"); this.halo = document.createElement("canvas");
+    this.cle = "";
+  }
+  taille(cssW) {
+    const d = window.devicePixelRatio || 1, W = Math.round(cssW*d), H = Math.round(W*(VIEW.v1-VIEW.v0)/(VIEW.u1-VIEW.u0));
+    if (W === this.c.width && H === this.c.height) return;
+    for (const k of [this.c, this.fond, this.lum]) { k.width = W; k.height = H; }
+    this.halo.width = Math.ceil(W/6); this.halo.height = Math.ceil(H/6);
+    this.s = W/(VIEW.u1-VIEW.u0); this.cle = "";
+  }
+  X(u) { return (u-VIEW.u0)*this.s; }
+  Y(v) { return (VIEW.v1-v)*this.s; }
+  chemin(ctx, P) { ctx.beginPath(); P.forEach(([u,v],i) => i ? ctx.lineTo(this.X(u),this.Y(v)) : ctx.moveTo(this.X(u),this.Y(v))); ctx.closePath(); }
+  // Couches fixes : PCB, boîtiers des LED, épaulement de la façade, et l'image d'une LED allumée
+  preparer(o) {
+    const cle = [this.c.width, o.vue, o.pcb, o.pla, o.couleur, o.diff].join();
+    if (cle === this.cle) return; this.cle = cle;
+    const f = this.fond.getContext("2d"), s = this.s, W = this.c.width, H = this.c.height;
+    f.clearRect(0,0,W,H);
+    if (o.vue !== "nu") { this.chemin(f, GEO.acrylique); f.fillStyle = rgb(PLA_C[o.pla].map(k => k*.8)); f.fill(); }
+    this.chemin(f, o.vue === "nu" ? GEO.pcb : GEO.fenetre); f.fillStyle = rgb(PCB_C[o.pcb]); f.fill();
+    const lw = 1.0*s, lh = .5*s, puce = o.couleur === "blanc" ? "#e6c95a" : "#6b6e74";
+    for (const [u,v] of GEO.leds) {
+      const x = this.X(u), y = this.Y(v);
+      f.fillStyle = "#e4e0cf"; f.fillRect(x-lw/2, y-lh/2, lw, lh);
+      f.fillStyle = "#a2a4a8"; f.fillRect(x-lw/2, y-lh/2, lw*.22, lh); f.fillRect(x+lw*.28, y-lh/2, lw*.22, lh);
+      f.fillStyle = puce; f.fillRect(x-lw*.13, y-lh*.28, lw*.26, lh*.56);
+    }
+    const ob = GEO.objectif; f.fillStyle = "#000"; f.beginPath(); f.arc(this.X(ob.u), this.Y(ob.v), ob.r_trou*s, 0, 7); f.fill();
+
+    const col = COULEURS[o.couleur], blanc = col.map(c => c+(255-c)*.6), R = this.R = Math.max(3, Math.ceil(DIFF[o.diff].r*s));
+    const sp = this.sprite = document.createElement("canvas"); sp.width = sp.height = 2*R;
+    const g = sp.getContext("2d"), gr = g.createRadialGradient(R,R,0,R,R,R);
+    if (o.diff === "aucun")      { gr.addColorStop(0, rgb(blanc)); gr.addColorStop(.2, rgb(col)); gr.addColorStop(.42, rgb(col,.3)); gr.addColorStop(1, rgb(col,0)); }
+    else if (o.diff === "leger") { gr.addColorStop(0, rgb(blanc,.95)); gr.addColorStop(.3, rgb(col,.8)); gr.addColorStop(.65, rgb(col,.3)); gr.addColorStop(1, rgb(col,0)); }
+    else                         { gr.addColorStop(0, rgb(col,.75)); gr.addColorStop(.5, rgb(col,.5)); gr.addColorStop(.8, rgb(col,.18)); gr.addColorStop(1, rgb(col,0)); }
+    g.fillStyle = gr; g.fillRect(0,0,2*R,2*R);
+  }
+  dessiner(I, o) {
+    this.preparer(o);
+    const c = this.x, W = this.c.width, H = this.c.height, s = this.s, nu = o.vue === "nu", acr = o.vue === "monte";
+    const T = acr ? o.T : 1;
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = 1;
+    const bg = c.createRadialGradient(W/2, H*.45, W*.08, W/2, H/2, W*.75);
+    bg.addColorStop(0, nu ? "#2a2c32" : rgb([58,61,68].map(k => k*(.5+.5*o.amb)))); bg.addColorStop(1, "#111216");
+    c.fillStyle = bg; c.fillRect(0,0,W,H);
+    if (!nu) {   // façade PLA
+      this.chemin(c, GEO.facade); c.fillStyle = rgb(PLA_C[o.pla].map(k => k*(.3+.7*o.amb))); c.fill();
+      const g = c.createLinearGradient(0, this.Y(40), 0, this.Y(-40));
+      g.addColorStop(0, "rgba(255,255,255,.08)"); g.addColorStop(1, "rgba(0,0,0,.28)"); c.fillStyle = g; c.fill();
+    }
+    c.save(); this.chemin(c, nu ? GEO.pcb : GEO.acrylique); c.clip();
+    // Ce qui est derrière l'acrylique : la lumière de la pièce le traverse deux fois (aller et retour)
+    c.drawImage(this.fond, 0, 0);
+    const vis = nu ? .3+.7*o.amb : o.amb*T*T;
+    c.fillStyle = `rgba(0,0,0,${1-vis})`; c.fillRect(0,0,W,H);
+    // LED : la lumière ne traverse l'acrylique qu'une fois
+    const l = this.lum.getContext("2d"), R = this.R, k = o.lum*T*2.6;
+    l.globalCompositeOperation = "source-over"; l.globalAlpha = 1; l.clearRect(0,0,W,H); l.globalCompositeOperation = "lighter";
+    for (let i = 0; i < N; i++) {
+      const a = I[i]*k; if (a < .004) continue;
+      const x = this.X(GEO.leds[i][0])-R, y = this.Y(GEO.leds[i][1])-R;
+      l.globalAlpha = Math.min(1, a); l.drawImage(this.sprite, x, y);
+      if (a > 1) { l.globalAlpha = Math.min(1, (a-1)*.5); l.drawImage(this.sprite, x, y); }   // surexposition
+    }
+    c.globalCompositeOperation = "lighter"; c.drawImage(this.lum, 0, 0);
+    const h = this.halo.getContext("2d");   // halo autour des zones allumées (diffusion et œil)
+    h.clearRect(0,0,this.halo.width,this.halo.height); h.filter = "blur(2px)"; h.drawImage(this.lum, 0, 0, this.halo.width, this.halo.height); h.filter = "none";
+    c.globalAlpha = DIFF[o.diff].halo; c.imageSmoothingEnabled = true; c.drawImage(this.halo, 0, 0, W, H);
+    c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    if (acr) {   // reflet de la pièce sur l'acrylique
+      const g = c.createLinearGradient(this.X(-50), this.Y(38), this.X(25), this.Y(-35));
+      g.addColorStop(0, `rgba(255,255,255,${.03+.12*o.amb})`); g.addColorStop(.42, `rgba(255,255,255,${.01+.04*o.amb})`);
+      g.addColorStop(.47, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g; c.fillRect(0,0,W,H);
+    }
+    c.restore();
+    this.chemin(c, nu ? GEO.pcb : GEO.acrylique);
+    c.strokeStyle = nu ? "rgba(255,255,255,.18)" : "rgba(0,0,0,.65)"; c.lineWidth = Math.max(1, .25*s); c.stroke();
+    // Objectif de la caméra du nez, qui traverse le PCB et l'acrylique
+    const ob = GEO.objectif, x = this.X(ob.u), y = this.Y(ob.v);
+    c.fillStyle = "#040405"; c.beginPath(); c.arc(x, y, ob.r_trou*s, 0, 7); c.fill();
+    let g = c.createRadialGradient(x-2*s, y-2*s, 0, x, y, ob.r_objectif*s);
+    g.addColorStop(0, "#3a3c41"); g.addColorStop(1, "#141518"); c.fillStyle = g;
+    c.beginPath(); c.arc(x, y, ob.r_objectif*s, 0, 7); c.fill();
+    c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = Math.max(1, .2*s); c.beginPath(); c.arc(x, y, 5.6*s, 0, 7); c.stroke();
+    g = c.createRadialGradient(x, y, 0, x, y, 4.3*s); g.addColorStop(0, "#1b2347"); g.addColorStop(.7, "#0b0e1c"); g.addColorStop(1, "#050608");
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, 4.3*s, 0, 7); c.fill();
+    c.fillStyle = `rgba(255,255,255,${.25+.35*o.amb})`; c.beginPath(); c.ellipse(x-1.5*s, y-1.6*s, 1.1*s, .6*s, -.7, 0, 7); c.fill();
+  }
+}
+
+// ---------- Interface ----------
+const vue = new Rendu($("vue")), I = new Float32Array(N);
+let mode = "monte", but = "accueil", etat = {...E.accueil}, voix = 0, clign = 0, finClign = 0, procClign = 2000;
+let regard = {x:0,y:0}, saccade = {x:0,y:0}, procSac = 1500, demo = [], analyseur = null, lecteur = null, ctxAudio = null;
+let tout = false, voixCmd = 0, dernierVol = -1e9, regCmd = null, souris = null;
+
+function options() {
+  return { vue:mode, lum:$("lum").value/100, T:$("T").value/100, amb:$("amb").value/100,
+           couleur:$("couleur").value, diff:$("diff").value, pcb:$("pcb").value, pla:$("pla").value };
+}
+function choisir(k) {
+  but = k; tout = false; $("test").classList.remove("actif");
+  document.querySelectorAll("#expr button").forEach(b => b.classList.toggle("actif", b.dataset.k === k));
+}
+function changer(n) { if (!E[n]) return false; demo = []; choisir(n); return true; }
+for (const k in E) { const b = document.createElement("button"); b.textContent = E[k].nom; b.dataset.k = k; b.onclick = () => changer(k); $("expr").append(b); }
+function choisirVue(v) { mode = v; document.querySelectorAll("#vues button").forEach(b => b.classList.toggle("actif", b.dataset.v === v)); }
+document.querySelectorAll("#vues button").forEach(b => b.onclick = () => choisirVue(b.dataset.v));
+$("test").onclick = () => { tout = !tout; $("test").classList.toggle("actif", tout); };
+for (const id of ["lum","T","amb"]) { const r = $(id), o = r.nextElementSibling; const maj = () => o.textContent = r.value+" %"; r.oninput = maj; maj(); }
+
+addEventListener("pointermove", e => {
+  const r = $("vue").getBoundingClientRect();
+  regard.x = borne((e.clientX-r.left-r.width/2)/300, -1, 1)*16;
+  regard.y = borne((e.clientY-r.top-r.height*.35)/260, -1, 1)*9;
+  souris = (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) ? {x:e.clientX-r.left, y:e.clientY-r.top} : null;
+});
+$("demo").onclick = () => { const t = performance.now(); let d = 0; tout = false;
+  demo = [["veille",1800],["surpris",700],["accueil",1300],["parle",3200],["ecoute",2600],["reflechit",2000],["parle",2600],["perplexe",1800],["parle",1800],["desole",2000],["content",2500],["accueil",0]]
+    .map(([k,n]) => { const r = [t+d,k]; d += n; return r; }); };
+$("audio").onchange = e => { const f = e.target.files[0]; if (!f) return;
+  if (lecteur) { lecteur.pause(); URL.revokeObjectURL(lecteur.src); }
+  ctxAudio = ctxAudio || new AudioContext(); ctxAudio.resume();
+  lecteur = new Audio(URL.createObjectURL(f)); const src = ctxAudio.createMediaElementSource(lecteur);
+  analyseur = ctxAudio.createAnalyser(); analyseur.fftSize = 1024; src.connect(analyseur); analyseur.connect(ctxAudio.destination);
+  demo = []; lecteur.onended = () => { analyseur = null; choisir("ecoute"); };
+  lecteur.onerror = () => { analyseur = null; $("reponse").textContent = "Ce fichier audio ne peut pas être lu."; };
+  choisir("parle"); lecteur.play().catch(() => {}); e.target.value = ""; };
+
+// Même protocole que le firmware v1 : "e nom" (ou le nom seul), "v 0..100", "r x y", "info", JSON emotion
+function commande(l) {
+  l = l.trim(); const t = performance.now();
+  if (l[0] === "{") {
+    try { const d = JSON.parse(l); return d.cmd === "emotion" ? (changer(d.value || "accueil") ? "ok" : "expression inconnue") : "commande inconnue"; }
+    catch { return "JSON invalide"; }
+  }
+  if (/^v\s/.test(l)) { voixCmd = borne(parseInt(l.slice(2)) || 0, 0, 100)/100; dernierVol = t; return "voix " + Math.round(voixCmd*100) + " %"; }
+  if (/^r\s/.test(l)) {
+    const m = l.slice(2).trim().split(/\s+/).map(Number);
+    if (m.length !== 2 || !m.every(Number.isFinite)) return "usage : r x y (de -100 à 100)";
+    regCmd = {x:borne(m[0],-100,100)*.16, y:borne(m[1],-100,100)*.09, t}; return "regard " + m.join(" ");
+  }
+  if (l === "info") return `g1 face v2 (simulation) expr=${but} led=${allumees()}/${N} courant LED ~${courant()} mA`;
+  const n = l.startsWith("e ") ? l.slice(2).trim() : l;
+  return changer(n) ? "expression " + n : "inconnu : " + l + "\nexpressions : " + Object.keys(E).join(", ");
+}
+$("serie").onsubmit = e => { e.preventDefault(); const l = $("ligne").value; if (!l.trim()) return; $("reponse").textContent = "> " + l + "\n" + commande(l); $("ligne").select(); };
+
+function allumees() { let n = 0; for (const v of I) if (v > .05) n++; return n; }
+function courant() { let s = 0; for (const v of I) s += v; return Math.round(s*MA_LED*$("lum").value/100); }
+function paroleSimulee(t) { const phrase = (Math.sin(t/900)+Math.sin(t/570+1)) > -.9; return phrase ? borne(.45+.35*Math.sin(t/62)+.3*Math.sin(t/101+2)*Math.sin(t/37), 0, 1) : 0; }
+
+function loupe() {
+  const L = $("loupe");
+  if (!$("loupeOn").checked || !souris) { L.style.display = "none"; return; }
+  const d = window.devicePixelRatio || 1, D = 220*d;
+  if (L.width !== D) { L.width = L.height = D; }
+  L.style.display = "block"; L.style.left = (souris.x-110)+"px"; L.style.top = (souris.y-110)+"px";
+  const g = L.getContext("2d"), z = 3, src = D/z;
+  g.fillStyle = "#111216"; g.fillRect(0,0,D,D);
+  g.drawImage($("vue"), souris.x*d-src/2, souris.y*d-src/2, src, src, 0, 0, D, D);
+}
+
+let avant = 0, dernierTexte = 0;
+function boucle(t) {
+  const dt = Math.min(60, t-avant); avant = t;
+  vue.taille($("vue").clientWidth);
+  while (demo.length && demo[0][0] <= t) choisir(demo.shift()[1]);
+  const a = 1-Math.exp(-dt/(but === "surpris" ? 60 : 130));
+  for (const c of CLES) etat[c] += (E[but][c]-etat[c])*a;
+  let v = 0;
+  if (t-dernierVol < 500) v = voixCmd;
+  else if (but === "parle") {
+    if (analyseur) { const d = new Float32Array(1024); analyseur.getFloatTimeDomainData(d); let s = 0; for (const q of d) s += q*q; v = borne((20*Math.log10(Math.sqrt(s/1024)+1e-6)+42)/30, 0, 1); }
+    else v = paroleSimulee(t);
+  }
+  voix += (v-voix)*(1-Math.exp(-dt/(v > voix ? 30 : 70)));
+  if ($("vie").checked) {
+    if (t > procClign) { finClign = t+120; procClign = t+(Math.random() < .15 ? 320 : 2200+Math.random()*3800); }
+    if (t > procSac) { saccade = {x:(Math.random()-.5)*6, y:(Math.random()-.5)*3}; procSac = t+700+Math.random()*2200; }
+  } else saccade = {x:0,y:0};
+  clign += ((t < finClign ? 1 : 0)-clign)*(1-Math.exp(-dt/28));
+  let rg = {x:0,y:0};
+  if (regCmd && t-regCmd.t < 3000) rg = regCmd;
+  else if ($("suivre").checked && but !== "reflechit" && but !== "veille") rg = regard;
+  const p = {...etat, px:etat.px+saccade.x+rg.x, py:etat.py+saccade.y+rg.y};
+  if (tout) I.fill(1); else intensites(p, voix, clign, I);
+  vue.dessiner(I, options());
+  loupe();
+  if (t-dernierTexte > 250) {
+    dernierTexte = t;
+    $("mesures").textContent = `${allumees()} LED allumées sur ${N}. Courant des LED : environ ${courant()} mA (hypothèse : ${MA_LED} mA en moyenne par LED à fond).`;
+  }
+  requestAnimationFrame(boucle);
+}
+
+// ?image=content&voix=0&vue=monte&couleur=cyan... : image fixe pour la documentation
+// ?planche : toutes les expressions côte à côte
+const Q = new URLSearchParams(location.search);
+for (const id of ["lum","T","amb","couleur","diff","pcb","pla"]) if (Q.has(id)) { $(id).value = Q.get(id); $(id).dispatchEvent(new Event("input")); }
+choisirVue(Q.get("vue") || "monte");
+if (Q.has("image")) {
+  $("panneau").style.display = "none"; $("mesures").style.display = "none"; $("page").style.cssText = "display:block;max-width:1000px;padding:16px";
+  vue.taille($("vue").clientWidth);
+  const b = E[Q.get("image")], p = b ? {...b, px:b.px+(+Q.get("rx")||0), py:b.py+(+Q.get("ry")||0)} : null;
+  if (p) intensites(p, +Q.get("voix")||0, 0, I); else I.fill(1);
+  vue.dessiner(I, options());
+} else if (Q.has("planche")) {
+  $("page").style.display = "none"; $("planche").style.display = "grid";
+  const liste = [...Object.keys(E).map(k => [E[k].nom, E[k], 0]), ["Parle, bouche ouverte", E.parle, .9]];
+  const o = options();
+  for (const [nom, p, v] of liste) {
+    const fig = document.createElement("figure"), cv = document.createElement("canvas"), cap = document.createElement("figcaption");
+    cap.textContent = nom; fig.append(cv, cap); $("planche").append(fig);
+    const r = new Rendu(cv); r.taille(cv.clientWidth); r.dessiner(intensites(p, v, 0), o);
+  }
+} else { choisir("accueil"); requestAnimationFrame(boucle); }
+</script>
+</body>
+</html>
