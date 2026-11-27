@@ -22,6 +22,7 @@ out = {
     "fenetre": pts(C0.buffer(3, join_style=1)),
     "pcb": [[round(u, 2), round(z - z0, 2)] for u, z in geo["outline"]],
     "leds": [[u, round(z - z0, 2)] for u, z in geo["leds"]],
+    "leds_eco": [[u, round(z - z0, 2)] for u, z in json.load(open(os.path.join(ICI, "..", "pcb", "visage_led_eco", "generateur", "pcb_geo_eco.json")))["leds"]],
     "objectif": {"u": geo["cam"][0], "v": round(geo["cam"][1] - z0, 2), "r_trou": 8.25, "r_objectif": 7.75},
     "vis": geo["boss"],
 }

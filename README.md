@@ -14,6 +14,7 @@ La v1 (3 écrans OLED, ESP32 sur fils) reste dans le projet `g1_face_yeux`.
 | Forme du visage (mesurée sur l'URDF Unitree) | fait |
 | PCB : contour, placement des LED et des composants | fait (v0.4), DRC sans erreur |
 | PCB : schéma électrique et routage | **à faire** |
+| Variante éco (637 LED, ESP32 externe) | placement fait (v0.1), DRC sans erreur |
 | Cadre PLA (façade + dos), option B | modélisé, **pas encore imprimé** |
 | Dos de test allégé (essai sur la tête) | prêt à imprimer |
 | Fixation sur la tête | **à concevoir** : il manque l'épaisseur du bord de l'ouverture et la place derrière |
@@ -50,6 +51,35 @@ derrière l'acrylique fumé, dans la façade, avec l'objectif de la caméra au c
 - **Un seul câble USB vers la Thor** : l'ESP32 et la caméra passent par le hub de la carte.
 - **Caméra du nez** : HBVCAM OV9732 USB, carte 38 x 38 mm, montée 8 mm derrière le PCB.
   L'objectif traverse le PCB et l'acrylique.
+
+## Variante économique (`pcb/visage_led_eco`)
+
+Copie du projet KiCad, avec moins de LED et l'ESP32 sorti de la carte.
+
+| | Carte complète (v0.4) | Carte éco (v0.1) |
+|---|---|---|
+| LED | 1106, sur toute la surface | 637, seulement autour des yeux et de la bouche |
+| Contrôleurs IS31FL3741 | 4 | 2 (702 canaux, 65 de réserve) |
+| ESP32-S3, hub USB, régulateur 3,3 V | sur la carte | retirés : ESP32 externe |
+| Liaison | 1 câble USB vers la Thor (ESP32 + caméra) | I2C vers l'ESP32 externe (J1 : 5V, 3V3, SDA, SCL, GND) ; caméra branchée directement sur la Thor |
+| Câbles vers la Thor | 1 | 2 (ESP32 et caméra) |
+
+- **Choix des LED** : celles qu'au moins une expression allume, regard poussé à fond dans toutes
+  les directions et bouche grande ouverte compris, plus une LED de marge tout autour. Les
+  expressions actuelles s'affichent à l'identique (comparer dans le simulateur, réglage « Carte »).
+  En revanche, on ne pourra pas dessiner hors de ces zones (texte, cœurs, animations plein visage).
+- **ESP32 externe** : la carte ESP32 de la v1 convient. Câble I2C court (moins de 30 cm), à 400 kHz ;
+  deux images de 351 octets par contrôleur passent à environ 50 images par seconde.
+- **Consommation** : la même que la carte complète pour les expressions (mêmes LED allumées), soit
+  environ 255 mA pour les LED au pire, prises sur le 5 V de la carte ESP32.
+- **Économie estimée, à confirmer par un devis** : 469 LED en moins (pièces et pose, environ 3 € par
+  carte), 2 IS31FL3741 en moins (environ 4 à 6 € par carte), ESP32-S3-WROOM-1U, son antenne
+  externe, le hub USB, son quartz et le régulateur en moins (environ 6 à 9 € par carte), et
+  3 ou 4 références « étendues » JLCPCB en moins (environ 3 € chacune par commande). Soit
+  environ 13 à 18 € par carte et 10 € par commande. Pour 2 cartes : environ 35 à 45 € de moins.
+  La carte ESP32 externe, elle, coûte environ 5 à 8 € si on n'a pas déjà celle de la v1.
+
+![Carte éco, PCB nu](docs/images/sim_eco_pcb_nu.png)
 
 ## Alimentation par l'USB-C de la Thor
 

@@ -44,7 +44,7 @@
   </section>
   <section id="panneau">
     <h1>Simulateur du visage LED v2</h1>
-    <p>Les 1106 LED à leur vraie place sur le PCB, derrière l'acrylique fumé, dans la façade de l'option B.</p>
+    <p>Les LED à leur vraie place sur le PCB, derrière l'acrylique fumé, dans la façade de l'option B.</p>
 
     <h2>Vue</h2>
     <div class="boutons" id="vues">
@@ -52,6 +52,8 @@
       <button data-v="sans">Sans acrylique</button>
       <button data-v="nu">PCB nu</button>
     </div>
+    <div class="reglage" style="margin-top:10px"><label for="carte">Carte</label>
+      <select id="carte"><option value="leds">Complète : 1106 LED, 4 contrôleurs</option><option value="leds_eco">Économique : 637 LED, 2 contrôleurs</option></select><span></span></div>
 
     <h2>Expressions</h2>
     <div class="boutons" id="expr"></div>
@@ -149,7 +151,7 @@ function boucheP(p, voix) {
 }
 // Intensité de chaque LED : part de sa case de 2 x 2 mm couverte par le dessin (16 points).
 // Le IS31FL3741 a 256 niveaux par LED, donc les bords peuvent être adoucis ainsi.
-const N = GEO.leds.length, OFF = [-.75,-.25,.25,.75];
+let N = GEO.leds.length; const OFF = [-.75,-.25,.25,.75];
 function intensites(p, voix, clign, out = new Float32Array(N)) {
   const oG = oeilP(p,-1,clign), oD = oeilP(p,1,clign), b = boucheP(p,voix);
   for (let i = 0; i < N; i++) {
@@ -261,7 +263,9 @@ class Rendu {
 }
 
 // ---------- Interface ----------
-const vue = new Rendu($("vue")), I = new Float32Array(N);
+const vue = new Rendu($("vue")), TOUTES = GEO.leds; let I = new Float32Array(N);
+function choisirCarte(k) { GEO.leds = k === "leds_eco" ? GEO.leds_eco : TOUTES; N = GEO.leds.length; I = new Float32Array(N); vue.cle = ""; }
+$("carte").onchange = e => choisirCarte(e.target.value);
 let mode = "monte", but = "accueil", etat = {...E.accueil}, voix = 0, clign = 0, finClign = 0, procClign = 2000;
 let regard = {x:0,y:0}, saccade = {x:0,y:0}, procSac = 1500, demo = [], analyseur = null, lecteur = null, ctxAudio = null;
 let tout = false, voixCmd = 0, dernierVol = -1e9, regCmd = null, souris = null;
@@ -369,6 +373,7 @@ function boucle(t) {
 // ?image=content&voix=0&vue=monte&couleur=cyan... : image fixe pour la documentation
 // ?planche : toutes les expressions côte à côte
 const Q = new URLSearchParams(location.search);
+if (Q.get("carte") === "eco") { $("carte").value = "leds_eco"; choisirCarte("leds_eco"); }
 for (const id of ["lum","T","amb","couleur","diff","pcb","pla"]) if (Q.has(id)) { $(id).value = Q.get(id); $(id).dispatchEvent(new Event("input")); }
 choisirVue(Q.get("vue") || "monte");
 if (Q.has("image")) {
