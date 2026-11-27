@@ -12,7 +12,7 @@ La v1 (3 écrans OLED, ESP32 sur fils) reste dans le projet `g1_face_yeux`.
 | Élément | État |
 |---|---|
 | Forme du visage (mesurée sur l'URDF Unitree) | fait |
-| PCB : contour, placement des LED et des composants | fait (v0.4), DRC sans erreur |
+| PCB : contour, placement des LED et des composants | fait (v0.5), DRC sans erreur |
 | PCB : schéma électrique et routage | **à faire** |
 | Variante éco (637 LED, ESP32 externe) | placement fait (v0.1), DRC sans erreur |
 | Cadre PLA (façade + dos), option B | modélisé, **pas encore imprimé** |
@@ -45,10 +45,10 @@ derrière l'acrylique fumé, dans la façade, avec l'objectif de la caméra au c
 ## Principe
 
 - **Face avant du PCB** : 1106 LED 0402 au pas de 2 mm, trou de 16,5 mm pour l'objectif.
-- **Dos du PCB** : ESP32-S3-WROOM-1U, 4 contrôleurs IS31FL3741 (I2C, 351 LED chacun), hub USB
-  FE1.1s, régulateur 3,3 V, un JST GH 5 broches vertical vers la Thor (J1) et un JST GH 4 broches
-  pour la caméra (J2).
-- **Un seul câble USB vers la Thor** : l'ESP32 et la caméra passent par le hub de la carte.
+- **Dos du PCB** : ESP32-S3-WROOM-1U, 4 contrôleurs IS31FL3741 (I2C, 351 LED chacun), régulateur
+  3,3 V, un JST GH 5 broches vertical vers la Thor (J1, USB natif de l'ESP32-S3).
+- **Caméra branchée directement sur le robot**, par son propre câble USB : elle ne passe pas par
+  la carte.
 - **Caméra du nez** : HBVCAM OV9732 USB, carte 38 x 38 mm, montée 8 mm derrière le PCB.
   L'objectif traverse le PCB et l'acrylique.
 
@@ -56,13 +56,13 @@ derrière l'acrylique fumé, dans la façade, avec l'objectif de la caméra au c
 
 Copie du projet KiCad, avec moins de LED et l'ESP32 sorti de la carte.
 
-| | Carte complète (v0.4) | Carte éco (v0.1) |
+| | Carte complète (v0.5) | Carte éco (v0.1) |
 |---|---|---|
 | LED | 1106, sur toute la surface | 637, seulement autour des yeux et de la bouche |
 | Contrôleurs IS31FL3741 | 4 | 2 (702 canaux, 65 de réserve) |
-| ESP32-S3, hub USB, régulateur 3,3 V | sur la carte | retirés : ESP32 externe |
-| Liaison | 1 câble USB vers la Thor (ESP32 + caméra) | I2C vers l'ESP32 externe (J1 : 5V, 3V3, SDA, SCL, GND) ; caméra branchée directement sur la Thor |
-| Câbles vers la Thor | 1 | 2 (ESP32 et caméra) |
+| ESP32-S3, régulateur 3,3 V | sur la carte | retirés : ESP32 externe |
+| Liaison | USB de l'ESP32 vers la Thor (J1) | I2C vers l'ESP32 externe (J1 : 5V, 3V3, SDA, SCL, GND) |
+| Caméra | branchée directement sur le robot | branchée directement sur le robot |
 
 - **Choix des LED** : celles qu'au moins une expression allume, regard poussé à fond dans toutes
   les directions et bouche grande ouverte compris, plus une LED de marge tout autour. Les
@@ -74,9 +74,9 @@ Copie du projet KiCad, avec moins de LED et l'ESP32 sorti de la carte.
   environ 255 mA pour les LED au pire, prises sur le 5 V de la carte ESP32.
 - **Économie estimée, à confirmer par un devis** : 469 LED en moins (pièces et pose, environ 3 € par
   carte), 2 IS31FL3741 en moins (environ 4 à 6 € par carte), ESP32-S3-WROOM-1U, son antenne
-  externe, le hub USB, son quartz et le régulateur en moins (environ 6 à 9 € par carte), et
-  3 ou 4 références « étendues » JLCPCB en moins (environ 3 € chacune par commande). Soit
-  environ 13 à 18 € par carte et 10 € par commande. Pour 2 cartes : environ 35 à 45 € de moins.
+  externe et le régulateur en moins (environ 5 à 7 € par carte), et 2 ou 3 références « étendues »
+  JLCPCB en moins (environ 3 € chacune par commande). Soit environ 12 à 16 € par carte et 6 à 9 €
+  par commande. Pour 2 cartes : environ 30 à 40 € de moins.
   La carte ESP32 externe, elle, coûte environ 5 à 8 € si on n'a pas déjà celle de la v1.
 
 ![Carte éco, PCB nu](docs/images/sim_eco_pcb_nu.png)
@@ -90,8 +90,8 @@ Copie du projet KiCad, avec moins de LED et l'ESP32 sorti de la carte.
 - **Lecture de CC par l'ESP32** (à câbler au schéma) : environ 0,4 V pour un port à 500 ou 900 mA,
   0,9 V à 1,5 A et 1,7 V à 3 A. Le firmware règle son budget LED en conséquence.
 - **Consommation estimée** : LED environ 255 mA au pire (expressions Surpris et Parle, à 1 mA en
-  moyenne par LED), caméra 120 à 200 mA, ESP32 60 à 100 mA, hub et contrôleurs environ 50 mA. Total
-  environ 500 à 600 mA. Le firmware doit plafonner le courant des LED : « toutes les LED » à fond
+  moyenne par LED), ESP32 60 à 100 mA, contrôleurs environ 20 mA. Total environ 350 à
+  400 mA (la caméra a son propre câble). Le firmware doit plafonner le courant des LED : « toutes les LED » à fond
   demanderait plusieurs ampères.
 - **Thor** : sur le kit de développement, les deux USB-C sont annoncés DFP (USB 3.2 Gen 1) et
   entrée d'alimentation PD. NVIDIA ne donne pas le courant qu'ils fournissent. Le forum NVIDIA
